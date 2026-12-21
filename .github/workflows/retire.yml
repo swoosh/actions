@@ -4,7 +4,9 @@ on:
   workflow_call:
     inputs:
       package:
-        required: true
+        description: Hex package name, defaults to the calling repository's name
+        required: false
+        default: ''
         type: string
       version:
         required: true
@@ -20,6 +22,8 @@ on:
       HEX_API_KEY:
         required: true
 
+permissions: {}
+
 jobs:
   retire:
     env:
@@ -34,4 +38,14 @@ jobs:
           otp-version: 28.x
 
       - name: Retire the package version
-        run: mix hex.retire ${{ inputs.package }} ${{ inputs.version }} ${{ inputs.reason }} --message "${{ inputs.message }}"
+        env:
+          PACKAGE: ${{ inputs.package || github.event.repository.name }}
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          case "$REASON" in
+            renamed|deprecated|security|invalid|other) ;;
+            *) echo "::error::Invalid reason '$REASON'"; exit 1 ;;
+          esac
+          mix hex.retire "$PACKAGE" "$VERSION" "$REASON" --message "$MESSAGE"
